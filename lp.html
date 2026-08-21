@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kathalok - Unlimited Stories</title>
+
+    <!-- 1. Load Cashfree SDK via CDN instead of npm -->
+    <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+
+    <!-- 2. CSS Styles (Converted from inline React and Tailwind) -->
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: #0f0f11;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* Background Images */
+        .bg-container {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+        }
+
+        .bg-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.2;
+        }
+
+        .bg-desktop {
+            display: none;
+        }
+
+        @media (min-width: 768px) {
+            .bg-desktop {
+                display: block;
+            }
+
+            .bg-mobile {
+                display: none;
+            }
+        }
+
+        /* Layout */
+        .page-wrapper {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .main-container {
+            position: relative;
+            z-index: 20;
+            width: 100%;
+            max-width: 1100px;
+            padding: 3rem;
+            margin: 0 auto;
+            display: grid;
+            gap: 40px;
+        }
+
+        @media (min-width: 1024px) {
+            .main-container {
+                grid-template-columns: 1fr 420px;
+                align-items: center;
+            }
+        }
+
+        /* Left Section */
+        .left-section {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .main-logo {
+            width: 260px;
+        }
+
+        .hero-title {
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 900;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+        }
+
+        .text-accent {
+            color: #fa8112;
+        }
+
+        .hero-desc {
+            font-size: 1.1rem;
+            color: #a1a1aa;
+            line-height: 1.7;
+            max-width: 420px;
+            font-weight: 300;
+        }
+
+        /* Badges */
+        .badges {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 8px 16px;
+        }
+
+        .badge-icon {
+            background: rgba(250, 129, 18, 0.2);
+            border-radius: 10px;
+            padding: 6px;
+            color: #fa8112;
+            display: flex;
+        }
+
+        .badge span {
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        /* Subscription Card */
+        .subscription-card {
+            background: #1a1b23;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 28px;
+            padding: 36px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .subscription-card h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+
+        .plan-card {
+            background: #23242b;
+            border: 1px solid rgba(250, 129, 18, 0.3);
+            border-radius: 16px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .plan-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(250, 129, 18, 0.1);
+            color: #fa8112;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 3px 10px;
+            border-radius: 99px;
+            margin-bottom: 6px;
+        }
+
+        .plan-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .plan-price-wrap {
+            text-align: right;
+        }
+
+        .plan-price {
+            font-size: 1.75rem;
+            font-weight: 900;
+        }
+
+        .plan-period {
+            font-size: 0.85rem;
+            color: #a1a1aa;
+        }
+
+        /* Form */
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #a1a1aa;
+            margin-left: 4px;
+        }
+
+        .input-wrapper {
+            background: #0f0f11;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .mobile-input {
+            width: 100%;
+            background: transparent;
+            padding: 14px 12px;
+            font-size: 1rem;
+            color: #fff;
+            outline: none;
+            border: none;
+        }
+
+        .error-message {
+            display: none;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            font-size: 0.875rem;
+            padding: 12px 14px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: #fa8112;
+            color: #fff;
+            font-weight: 700;
+            font-size: 1rem;
+            padding: 16px;
+            border-radius: 14px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(250, 129, 18, 0.35);
+            transition: background 0.2s;
+        }
+
+        .submit-btn:hover {
+            background: #e0700d;
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Mobile specific adjustments */
+        @media (max-width: 1023px) {
+            .page-wrapper {
+                align-items: flex-start;
+            }
+
+            .main-container {
+                padding: 0 16px 24px;
+                gap: 24px;
+            }
+
+            .main-logo {
+                width: 230px;
+                align-self: center;
+                margin-top: 10px;
+            }
+
+            .hero-title {
+                font-size: 1.95rem;
+            }
+
+            .hero-desc {
+                font-size: 0.85rem;
+            }
+
+            .subscription-card {
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="page-wrapper">
+        <!-- Backgrounds -->
+        <div class="bg-container">
+            <img src="/backgroundpc.png" class="bg-img bg-desktop" alt="bg" onerror="this.style.display='none'">
+            <img src="/mobilebg.png" class="bg-img bg-mobile" alt="bg" onerror="this.style.display='none'">
+        </div>
+
+        <div class="main-container">
+            <!-- Left Side -->
+            <div class="left-section">
+                <img src="/logo.png" alt="Kathalok" class="main-logo" onerror="this.style.display='none'">
+                <div>
+                    <h1 class="hero-title">Dive Into<br><span class="text-accent">Unlimited Stories</span></h1>
+                    <p class="hero-desc">Experience the magic of thousands of premium audiobooks, completely
+                        ad-free.<br>Your next great adventure is just a tap away.</p>
+                </div>
+                <div class="badges">
+                    <!-- Badges UI omitted for brevity, but easily recreated with standard SVG tags -->
+                    <div class="badge">
+                        <div class="badge-icon">🎧</div>
+                        <span>Ad-free Listening</span>
+                    </div>
+                    <div class="badge">
+                        <div class="badge-icon">⭐</div>
+                        <span>Premium Content</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side (Form) -->
+            <div class="subscription-card">
+                <h2>Start Your Subscription</h2>
+                <form id="subscription-form">
+
+
+
+                    <div class="input-group">
+                        <label>Mobile Number</label>
+                        <div class="input-wrapper">
+                            <input type="tel" id="mobile-input" class="mobile-input"
+                                placeholder="Enter your mobile number" maxlength="10" required>
+                        </div>
+                    </div>
+
+                    <div id="error-box" class="error-message"></div>
+
+                    <button type="submit" id="submit-btn" class="submit-btn">
+                        <span id="btn-text">Start Listening Now ›</span>
+                        <!-- SVG Spinner -->
+                        <svg class="spinner" id="btn-spinner" fill="none" viewBox="0 0 24 24">
+                            <circle opacity="0.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+                            </circle>
+                            <path opacity="0.75" fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                            </path>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Vanilla JavaScript Logic -->
+    <script>
+        // Configuration
+        const API_URL = 'https://api.kathalok.in';
+
+        // Initialize Cashfree via CDN Global Object
+        let cashfree;
+        try {
+            cashfree = Cashfree({ mode: "production" });
+        } catch (e) {
+            console.error("Cashfree SDK failed to load", e);
+        }
+
+        // DOM Elements
+        const form = document.getElementById('subscription-form');
+        const mobileInput = document.getElementById('mobile-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const btnText = document.getElementById('btn-text');
+        const btnSpinner = document.getElementById('btn-spinner');
+        const errorBox = document.getElementById('error-box');
+
+        // Parse URL Parameters (mobile and click_id still come from URL)
+        const params = new URLSearchParams(window.location.search);
+        const urlMobile = params.get('mobile');
+        const clickId = params.get('click_id') || '';
+
+        // Pre-fill mobile if exists
+        if (urlMobile) mobileInput.value = urlMobile;
+
+        // ✏️ CHANGEABLE: Hardcoded LP ID for this landing page (15 = monthly plan)
+        const lpId = '12';
+
+        // ✏️ CHANGEABLE: Hardcoded plan — change to 'weekly_plan' for weekly
+        const planId = 'monthly_plan';
+
+        // ✏️ CHANGEABLE: Update these UI strings to match the plan above
+        document.getElementById('ui-plan-name').textContent = 'Monthly Premium';
+        document.getElementById('ui-plan-price').textContent = '₹249';
+        document.getElementById('ui-plan-period').textContent = '/month';
+
+        // Filter non-numeric input on the fly
+        mobileInput.addEventListener('input', function (e) {
+            this.value = this.value.replace(/\D/g, '');
+        });
+
+        function showError(msg) {
+            errorBox.style.display = 'block';
+            errorBox.textContent = msg;
+        }
+
+        function hideError() {
+            errorBox.style.display = 'none';
+            errorBox.textContent = '';
+        }
+
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            if (isLoading) {
+                btnText.style.display = 'none';
+                btnSpinner.style.display = 'block';
+            } else {
+                btnText.style.display = 'block';
+                btnSpinner.style.display = 'none';
+            }
+        }
+
+        // Handle Form Submission
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const mobile = mobileInput.value;
+
+            if (!mobile || mobile.length < 10) {
+                showError('Please enter a valid 10-digit mobile number.');
+                return;
+            }
+
+            if (!cashfree) {
+                showError('Payment system is initializing. Please try again in a moment.');
+                return;
+            }
+
+            hideError();
+            setLoading(true);
+
+            try {
+                const payload = {
+                    lp_id: lpId,
+                    mobile_number: mobile,
+                    cashfree_plan_id: planId
+                };
+                if (clickId) payload.click_id = clickId;
+
+                const response = await fetch(`${API_URL}/api/v1/subscriptions/lp-click-subscription/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const orderData = await response.json();
+
+                // Path A: Already Subscribed
+                if (orderData.is_subscribed) {
+                    if (orderData.mobile_number) {
+                        const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
+                        document.cookie = `subscriber_mobile=${encodeURIComponent(orderData.mobile_number)}; expires=${expires}; path=/; domain=.kathalok.in; SameSite=Lax`;
+                    }
+                    window.location.href = 'https://kathalok.in/';
+                    return;
+                }
+
+                // Path B: Handle Error
+                if (!response.ok) {
+                    const errorMsg = orderData.detail || (orderData.cashfree_plan_id && orderData.cashfree_plan_id[0]) || 'Failed to create subscription order.';
+                    throw new Error(errorMsg);
+                }
+
+                // Path C: New Subscription - Open Cashfree
+                if (orderData.data && orderData.data.subscription_session_id) {
+                    cashfree.subscriptionsCheckout({
+                        subsSessionId: orderData.data.subscription_session_id,
+                        redirectTarget: '_self'
+                    });
+                } else {
+                    throw new Error('Order ID missing. Please try again.');
+                }
+
+            } catch (err) {
+                showError(err.message || 'A network error occurred. Please try again.');
+                setLoading(false);
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -9,6 +9,7 @@ export default defineConfig({
     react()
   ],
   server: {
+    port: 3000,
     proxy: {
       '/api': {
         target: 'https://api.kathalok.in',
