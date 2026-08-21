@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ShieldCheck, Star, Clock, Loader2, CheckCircle } from 'lucide-react';
+import { ShieldCheck, Clock, Loader2, CheckCircle } from 'lucide-react';
 
 const API_URL = 'https://api.kathalok.in';
 const STATUS_API = 'https://api.kathalok.in/api/v1/subscriptions/order-status';
@@ -91,9 +91,6 @@ function App() {
     };
   }, []);
 
-  const planName = 'Monthly Premium';
-  const planPrice = '249';
-  const planPeriod = '/month';
   const planId = 'monthly_plan';
 
   const startCountdown = () => {
