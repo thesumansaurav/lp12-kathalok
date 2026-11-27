@@ -1,13 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, Clock, Loader2, CheckCircle } from 'lucide-react';
-
-const API_URL = 'https://api.kathalok.in';
-const STATUS_API = 'https://api.kathalok.in/api/v1/subscriptions/order-status';
-const POLL_INTERVAL_MS = 3000;
-const POLL_TIMEOUT_MS = 60000;
-
-type UpiApp = 'GPAY' | 'PHONEPE' | 'PAYTM' | 'BHIM' | 'AMAZONPAY' | 'DEFAULT';
-type Phase = 'idle' | 'redirecting' | 'polling' | 'success' | 'timeout' | 'error';
+import {
+  API_URL,
+  STATUS_API,
+  POLL_INTERVAL_MS,
+  POLL_TIMEOUT_MS,
+  setSubscriberCookie,
+  buildRedirectUrl,
+  parseJsonResponse,
+  extractOrderId,
+  extractUpiIntentData,
+  resolveUpiDeepLink,
+  type UpiApp,
+  type Phase,
+} from './utils/subscription';
 
 const UPI_APPS: { id: UpiApp; label: string; icon: string }[] = [
   {
@@ -59,6 +65,7 @@ function App() {
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const deadlineRef = useRef<number>(0);
   const orderIdRef = useRef<string>('');
+  const lastRedirectUrlRef = useRef<string>('');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -113,11 +120,6 @@ function App() {
     }
   };
 
-  const setSubscriberCookie = (mobileNum: string) => {
-    const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
-    document.cookie = `subscriber_mobile=${encodeURIComponent(mobileNum)}; expires=${expires}; path=/; domain=.kathalok.in; SameSite=Lax`;
-  };
-
   const pollOrderStatus = (orderId: string) => {
     if (Date.now() >= deadlineRef.current) {
       stopCountdown();
@@ -128,6 +130,9 @@ function App() {
     fetch(`${STATUS_API}/${orderId}/`)
       .then((res) => res.json())
       .then((data) => {
+        if (data && data.redirect_url) {
+          lastRedirectUrlRef.current = data.redirect_url;
+        }
         const status = (
           data.status || data.order_status || data.cf_status || ''
         ).toString().toUpperCase();
@@ -138,7 +143,7 @@ function App() {
           const mobileNum = data.mobile_number || mobile;
           if (mobileNum) setSubscriberCookie(mobileNum);
           setTimeout(() => {
-            window.location.href = 'https://kathalok.in/?login_success=1';
+            window.location.href = buildRedirectUrl(data.redirect_url, orderId, clickId);
           }, 1500);
         } else {
           pollTimerRef.current = setTimeout(() => pollOrderStatus(orderId), POLL_INTERVAL_MS);
@@ -176,34 +181,25 @@ function App() {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload)
       });
-      
-      const type1 = res1.headers.get('content-type') || '';
-      let data1: any = {};
-      if (type1.includes('application/json')) {
-        data1 = await res1.json();
-      } else {
-        const text = await res1.text();
-        try { data1 = JSON.parse(text); } catch (_) { data1 = { raw: text }; }
+
+      const { ok: ok1, data: data1 } = await parseJsonResponse(res1);
+      if (data1.redirect_url) {
+        lastRedirectUrlRef.current = data1.redirect_url;
       }
 
       if (data1.is_subscribed) {
         const mobileNum = data1.mobile_number;
         if (mobileNum) setSubscriberCookie(mobileNum);
-        window.location.href = 'https://kathalok.in/';
+        const existingOid = extractOrderId(data1);
+        window.location.href = buildRedirectUrl(data1.redirect_url, existingOid, clickId);
         return;
       }
 
-      if (!res1.ok) {
+      if (!ok1) {
         throw new Error(data1.detail || data1.message || data1.error || data1.cashfree_plan_id?.[0] || 'Failed to create subscription.');
       }
       
-      const orderId =
-        data1.order_id ||
-        data1.cf_subscription_id ||
-        data1.subscription_id ||
-        data1.data?.order_id ||
-        data1.data?.cf_subscription_id ||
-        data1.data?.subscription_id;
+      const orderId = extractOrderId(data1);
 
       if (!orderId) throw new Error('Could not get subscription ID. Please try again.');
       orderIdRef.current = orderId;
@@ -217,33 +213,18 @@ function App() {
         }
       );
 
-      const type2 = res2.headers.get('content-type') || '';
-      let data2: any = {};
-      if (type2.includes('application/json')) {
-        data2 = await res2.json();
-      } else {
-        const text = await res2.text();
-        try { data2 = JSON.parse(text); } catch (_) { data2 = { raw: text }; }
-      }
+      const { ok: ok2, data: data2 } = await parseJsonResponse(res2);
 
-      if (!res2.ok) {
+      if (!ok2) {
         throw new Error(data2.detail || data2.message || data2.error || 'Failed to get payment link.');
       }
 
-      const upiIntentData =
-        data2.cashfree?.data?.payload?.upiIntentData ||
-        data2.data?.cashfree?.data?.payload?.upiIntentData ||
-        data2.upiIntentData;
+      const upiIntentData = extractUpiIntentData(data2);
 
       if (!upiIntentData) throw new Error('Payment links not available. Please try again.');
 
       // ── STEP 3: Detect OS and fire deep-link
-      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
-      const linkMap: Record<string, string> = isIos
-        ? upiIntentData.iosAuthAppLinks || {}
-        : upiIntentData.androidAuthAppLinks || {};
-
-      const deepLink = linkMap[selectedApp] || linkMap['DEFAULT'];
+      const deepLink = resolveUpiDeepLink(upiIntentData, selectedApp);
       if (!deepLink) throw new Error('No UPI link found for the selected app. Please try another.');
 
       // ── STEP 4: Redirect to UPI app + start polling
@@ -276,6 +257,7 @@ function App() {
     }
     
     if (phase === 'timeout') {
+      const fallbackLink = buildRedirectUrl(lastRedirectUrlRef.current, '', clickId);
       return (
         <div className="phase-box timeout-box">
           <Clock size={48} color="#fb923c" strokeWidth={1.5} />
@@ -283,7 +265,7 @@ function App() {
           <p className="phase-sub">
             If you completed the payment, your access will be activated shortly.
             <br /><br />
-            <a href="https://kathalok.in/" className="try-link">Try signing in →</a>
+            <a href={fallbackLink} className="try-link">Try signing in →</a>
           </p>
         </div>
       );
